@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>水玉スタジオ — タイリングできる水玉パターンをつくる</title>
+<style>
+:root{
+  --ink:#1b1830;
+  --paper:#f4f1e9;
+  --panel:#ffffff;
+  --line:rgba(27,24,48,.14);
+  --line-strong:rgba(27,24,48,.32);
+  --muted:#5c5876;
+  --accent:#26215c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:15px;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:820px;margin:0 auto;padding:28px 20px 64px}
+header{margin-bottom:20px}
+h1{
+  margin:0;
+  font-size:20px;
+  font-weight:600;
+  letter-spacing:.14em;
+}
+h1 .dot{
+  display:inline-block;width:9px;height:9px;border-radius:50%;
+  background:var(--accent);vertical-align:middle;margin:0 .5em 3px 0;
+}
+.lede{margin:6px 0 0;color:var(--muted);font-size:13.5px;letter-spacing:.02em}
+
+.stage{
+  border:1px solid var(--line);
+  border-radius:14px;
+  overflow:hidden;
+  background:var(--panel);
+  min-height:260px;
+}
+#preview{display:block;width:100%;height:260px}
+
+.panel{
+  margin-top:18px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:18px 18px 20px;
+}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px}
+@media (max-width:600px){.grid{grid-template-columns:1fr}}
+
+.field{display:flex;align-items:center;gap:12px}
+.field label{font-size:13px;color:var(--muted);min-width:5.2em;letter-spacing:.04em}
+.field output{font-size:13px;font-variant-numeric:tabular-nums;min-width:3em;text-align:right}
+.stack{display:flex;flex-direction:column;gap:6px}
+.stack label{font-size:13px;color:var(--muted);letter-spacing:.04em}
+
+input[type=range]{
+  -webkit-appearance:none;appearance:none;flex:1;height:22px;background:transparent;margin:0;
+}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--line-strong);border-radius:2px}
+input[type=range]::-moz-range-track{height:3px;background:var(--line-strong);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+  background:var(--accent);border:3px solid var(--panel);margin-top:-7.5px;cursor:pointer;
+}
+input[type=range]::-moz-range-thumb{
+  width:18px;height:18px;border-radius:50%;background:var(--accent);
+  border:3px solid var(--panel);cursor:pointer;
+}
+select{
+  width:100%;height:38px;padding:0 10px;font:inherit;font-size:14px;color:var(--ink);
+  background:var(--paper);border:1px solid var(--line);border-radius:8px;
+}
+input[type=color]{
+  width:100%;height:38px;padding:3px;background:var(--paper);
+  border:1px solid var(--line);border-radius:8px;cursor:pointer;
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.sw{
+  width:34px;height:24px;border-radius:6px;border:1px solid var(--line);
+  padding:0;cursor:pointer;overflow:hidden;position:relative;
+}
+.sw i{position:absolute;inset:0}
+.sw b{position:absolute;left:5px;top:5px;width:8px;height:8px;border-radius:50%}
+
+.divider{height:1px;background:var(--line);margin:18px -18px}
+
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+button.act{
+  flex:1 1 150px;min-height:42px;padding:0 14px;font:inherit;font-size:14px;
+  background:transparent;color:var(--ink);
+  border:1px solid var(--line-strong);border-radius:8px;cursor:pointer;
+  transition:background .15s ease;
+}
+button.act:hover{background:var(--paper)}
+button.act.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.act.primary:hover{filter:brightness(1.12)}
+button.ghost{
+  align-self:flex-start;padding:6px 12px;font:inherit;font-size:12.5px;color:var(--muted);
+  background:transparent;border:1px solid var(--line);border-radius:8px;cursor:pointer;
+}
+.hidden{display:none}
+
+pre{
+  margin:14px 0 0;padding:14px;background:#faf8f3;border:1px solid var(--line);
+  border-radius:10px;overflow-x:auto;font-size:12px;line-height:1.6;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#2c2946;
+}
+.note{margin:16px 2px 0;font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1><span class="dot"></span>水玉スタジオ</h1>
+  <p class="lede">つまみを動かして、そのままタイリングできるSVGを書き出せます。</p>
+</header>
+
+<div class="stage" id="stage">
+  <svg id="preview" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="水玉パターンのプレビュー">
+    <defs>
+      <pattern id="tile0" patternUnits="userSpaceOnUse" width="50" height="50">
+        <rect width="50" height="50" fill="#f1efe8"/>
+        <circle cx="0" cy="0" r="8" fill="#26215c"/>
+        <circle cx="50" cy="0" r="8" fill="#26215c"/>
+        <circle cx="0" cy="50" r="8" fill="#26215c"/>
+        <circle cx="50" cy="50" r="8" fill="#26215c"/>
+        <circle cx="25" cy="25" r="8" fill="#26215c"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#tile0)"/>
+  </svg>
+</div>
+<noscript>
+  <p class="note" style="color:#993535">このページはJavaScriptで動きます。いまは無効になっているため、つまみを動かしても変化しません。ファイルを「ファイル」アプリに保存してから、Safariで開いてください。</p>
+</noscript>
+<p class="note hidden" id="oops" style="color:#993535"></p>
+<p class="note" id="status">JavaScript: 未起動</p>
+
+<div class="panel">
+  <div class="grid">
+    <div class="field">
+      <label for="size">ドット半径</label>
+      <input type="range" id="size" min="1" max="24" step="1" value="8">
+      <output id="sizeOut">8</output>
+    </div>
+    <div class="field">
+      <label for="gap">タイル間隔</label>
+      <input type="range" id="gap" min="12" max="120" step="1" value="50">
+      <output id="gapOut">50</output>
+    </div>
+    <div class="field">
+      <label for="angle">回転</label>
+      <input type="range" id="angle" min="0" max="90" step="1" value="0">
+      <output id="angleOut">0°</output>
+    </div>
+    <div class="field">
+      <label for="jitter">大きさのばらつき</label>
+      <input type="range" id="jitter" min="0" max="70" step="5" value="0">
+      <output id="jitterOut">0%</output>
+    </div>
+    <div class="stack">
+      <label for="layout">配列</label>
+      <select id="layout">
+        <option value="grid">格子</option>
+        <option value="stagger" selected>千鳥</option>
+        <option value="random">ランダム</option>
+      </select>
+      <button id="shuffle" class="ghost hidden" type="button">並びを変える</button>
+    </div>
+    <div class="stack">
+      <label>配色</label>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px">
+        <input type="color" id="dotColor" value="#26215c" aria-label="ドットの色">
+        <input type="color" id="bgColor" value="#f1efe8" aria-label="地色">
+      </div>
+      <div class="swatches" id="swatches"></div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="actions">
+    <button class="act primary" id="copy" type="button">SVGコードをコピー</button>
+    <button class="act" id="dlSvg" type="button">SVGを保存</button>
+    <button class="act" id="dlPng" type="button">PNGを保存</button>
+    <button class="act" id="toggleCode" type="button">コードを表示</button>
+  </div>
+
+  <pre id="code" class="hidden"></pre>
+</div>
+
+<p class="note">四隅のドットは半分ずつはみ出すことでタイル同士が噛み合います。面積を変えるときは一番外側の rect だけ広げてください。</p>
+</div>
+
+<script>
+window.onerror = function(msg, src, line){
+  var o = document.getElementById('oops');
+  if (o) { o.className = 'note'; o.textContent = 'エラー: ' + msg + '（' + line + '行目）'; }
+  return false;
+};
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var renders = 0;
+  var seed = 7;
+  var tileId = 0;
+
+  var PRESETS = [
+    ['#26215c','#f1efe8'], ['#1d1d1b','#ffffff'], ['#d85a30','#faece7'],
+    ['#0f6e56','#e1f5ee'], ['#993556','#fbeaf0'], ['#f4f1e9','#1b1830']
+  ];
+
+  function rand(n){
+    var x = Math.sin((n + seed) * 9301 + 49297) * 233280;
+    return x - Math.floor(x);
+  }
+
+  function state(){
+    return {
+      r: +$('size').value,
+      s: +$('gap').value,
+      a: +$('angle').value,
+      j: +$('jitter').value / 100,
+      layout: $('layout').value,
+      dot: $('dotColor').value,
+      bg: $('bgColor').value
+    };
+  }
+
+  function dots(st){
+    var s = st.s, out = [], i, dx, dy;
+    if (st.layout === 'grid') {
+      out = [[0,0],[s,0],[0,s],[s,s]];
+    } else if (st.layout === 'stagger') {
+      out = [[0,0],[s,0],[0,s],[s,s],[s/2,s/2]];
+    } else {
+      for (i = 0; i < 4; i++) {
+        var px = (i % 2) * s/2 + rand(i+1) * s/2;
+        var py = Math.floor(i/2) * s/2 + rand(i+11) * s/2;
+        for (dx = -1; dx <= 1; dx++) for (dy = -1; dy <= 1; dy++) out.push([px + dx*s, py + dy*s]);
+      }
+    }
+    return out.map(function(p, k){
+      return { x: p[0], y: p[1], r: st.r * (1 - st.j * rand(k+21)) };
+    });
+  }
+
+  function round(n){ return Math.round(n * 10) / 10; }
+
+  function tileMarkup(st, indent){
+    var pad = indent || '';
+    var out = pad + '<rect width="' + st.s + '" height="' + st.s + '" fill="' + st.bg + '"/>';
+    dots(st).forEach(function(d){
+      out += '\n' + pad + '<circle cx="' + round(d.x) + '" cy="' + round(d.y) + '" r="' + round(d.r) + '" fill="' + st.dot + '"/>';
+    });
+    return out;
+  }
+
+  function svgSource(st){
+    var rot = st.a ? ' patternTransform="rotate(' + st.a + ')"' : '';
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">\n' +
+      '  <defs>\n' +
+      '    <pattern id="polka" patternUnits="userSpaceOnUse" width="' + st.s + '" height="' + st.s + '"' + rot + '>\n' +
+      tileMarkup(st, '      ') + '\n' +
+      '    </pattern>\n' +
+      '  </defs>\n' +
+      '  <rect width="100%" height="100%" fill="url(#polka)"/>\n' +
+      '</svg>';
+  }
+
+  function render(){
+    var st = state();
+    $('sizeOut').textContent = st.r;
+    $('gapOut').textContent = st.s;
+    $('angleOut').textContent = st.a + '°';
+    $('jitterOut').textContent = Math.round(st.j * 100) + '%';
+    $('shuffle').classList.toggle('hidden', st.layout !== 'random');
+
+    var rot = st.a ? ' patternTransform="rotate(' + st.a + ')"' : '';
+    tileId++;
+    var pid = 'tile' + tileId;
+    $('stage').innerHTML =
+      '<svg id="preview" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="水玉パターンのプレビュー">' +
+      '<defs><pattern id="' + pid + '" patternUnits="userSpaceOnUse" width="' + st.s + '" height="' + st.s + '"' + rot + '>' +
+      tileMarkup(st, '') +
+      '</pattern></defs>' +
+      '<rect width="100%" height="100%" fill="url(#' + pid + ')"/></svg>';
+
+    renders++;
+    if (!$('code').classList.contains('hidden')) $('code').textContent = svgSource(st);
+    $('status').textContent = 'JavaScript: 動作中（更新 ' + renders + ' 回）';
+  }
+
+  function download(blob, name){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function flash(btn, text){
+    var old = btn.textContent;
+    btn.textContent = text;
+    setTimeout(function(){ btn.textContent = old; }, 1400);
+  }
+
+  ['size','gap','angle','jitter','layout','dotColor','bgColor'].forEach(function(id){
+    $(id).addEventListener('input', render);
+    $(id).addEventListener('change', render);
+  });
+
+  $('shuffle').addEventListener('click', function(){ seed = Math.floor(Math.random() * 999) + 1; render(); });
+
+  $('toggleCode').addEventListener('click', function(){
+    var pre = $('code');
+    pre.classList.toggle('hidden');
+    this.textContent = pre.classList.contains('hidden') ? 'コードを表示' : 'コードを隠す';
+    if (!pre.classList.contains('hidden')) pre.textContent = svgSource(state());
+  });
+
+  $('copy').addEventListener('click', function(){
+    var btn = this, src = svgSource(state());
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(src).then(function(){ flash(btn, 'コピーしました'); },
+        function(){ flash(btn, 'コピーできません'); });
+    } else {
+      $('code').classList.remove('hidden');
+      $('code').textContent = src;
+      $('toggleCode').textContent = 'コードを隠す';
+      flash(btn, 'コードを表示しました');
+    }
+  });
+
+  $('dlSvg').addEventListener('click', function(){
+    download(new Blob([svgSource(state())], {type:'image/svg+xml'}), 'polka-dots.svg');
+  });
+
+  $('dlPng').addEventListener('click', function(){
+    var st = state(), size = 1200;
+    var cv = document.createElement('canvas');
+    cv.width = size; cv.height = size;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = st.bg;
+    ctx.fillRect(0, 0, size, size);
+    ctx.save();
+    ctx.translate(size/2, size/2);
+    ctx.rotate(st.a * Math.PI / 180);
+    ctx.translate(-size, -size);
+    var pts = dots(st), reach = Math.ceil(size * 2 / st.s) + 2;
+    ctx.fillStyle = st.dot;
+    for (var i = -1; i < reach; i++) {
+      for (var k = -1; k < reach; k++) {
+        pts.forEach(function(d){
+          ctx.beginPath();
+          ctx.arc(i * st.s + d.x, k * st.s + d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+    ctx.restore();
+    var self = this;
+    cv.toBlob(function(b){ download(b, 'polka-dots.png'); flash(self, '保存しました'); });
+  });
+
+  var sw = $('swatches');
+  PRESETS.forEach(function(pair){
+    var b = document.createElement('button');
+    b.className = 'sw';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'ドット ' + pair[0] + '、地色 ' + pair[1]);
+    b.innerHTML = '<i style="background:' + pair[1] + '"></i><b style="background:' + pair[0] + '"></b>';
+    b.addEventListener('click', function(){
+      $('dotColor').value = pair[0];
+      $('bgColor').value = pair[1];
+      render();
+    });
+    sw.appendChild(b);
+  });
+
+  try {
+    render();
+  } catch (e) {
+    var o = $('oops');
+    o.classList.remove('hidden');
+    o.textContent = '描画でエラーが出ました: ' + (e && e.message ? e.message : e);
+  }
+})();
+</script>
+</body>
+</html>
